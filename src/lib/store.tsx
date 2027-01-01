@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { adapter, emptyData, mode } from './db';
-import { addToOutbox, dropSent, isOffline, loadCopy, outbox, saveCopy, serial, type Pending } from './offline';
+import { addToOutbox, dropSent, isOffline, keepRefused, loadCopy, outbox, saveCopy, serial, type Pending } from './offline';
 import type { Annotation, Author, Book, DataSet, ReadingState, Row, Setting, TableName } from './types';
 import { nameKey, now } from './util';
 
@@ -120,20 +120,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const flush = useCallback(() => serial(async () => {
     const list = await outbox();
     if (!list.length) return true;
-    let sent = 0;
+    let sent = 0, refused = 0;
     for (const p of list) {
       try {
         for (const [t, rows] of p.ups) await adapter.upsert(t, rows as never[]);
         for (const [t, ids] of p.dels) await adapter.remove(t, ids);
         sent++;
       } catch (e) {
-        if (!isOffline(e)) { sent++; continue; } // the database refused it: drop it rather than block everything behind it
+        if (!isOffline(e)) { await keepRefused(p, String((e as Error)?.message ?? e)); sent++; refused++; continue; } // the database refused it: set it aside rather than block everything behind it
         break;
       }
     }
     await dropSent(sent);
     const left = (await outbox()).length;
-    if (!left && sent) setToast({ id: Date.now(), text: `Back online: ${sent} change${sent > 1 ? 's' : ''} synced` });
+    if (refused) setToast({ id: Date.now(), text: `${refused} change${refused > 1 ? 's' : ''} could not be saved to your account. Kept on this device.`, error: true });
+    else if (!left && sent) setToast({ id: Date.now(), text: `Back online: ${sent} change${sent > 1 ? 's' : ''} synced` });
     return !left;
   }), []);
 
