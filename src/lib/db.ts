@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { get, set } from 'idb-keyval';
+import { NO_CONNECTION } from './offline';
 import { TABLES, type DataSet, type TableName, type Tables } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -20,6 +21,16 @@ export interface Adapter {
 
 const CHUNK = 500;
 
+/**
+ * Call before anything that talks to the database. Without a valid sign-in the database doesn't refuse a question, it
+ * answers as if everything were empty, and that must never replace the copy on this device.
+ */
+async function signedIn() {
+  if (!navigator.onLine) throw new Error(NO_CONNECTION);
+  const { data } = await supabase!.auth.getSession();
+  if (!data.session) throw new Error(NO_CONNECTION);
+}
+
 /** Strip the owner column Supabase returns; the app never needs it. */
 function clean<T>(row: T & { owner?: string }): T {
   const { owner: _o, ...rest } = row;
@@ -29,6 +40,7 @@ function clean<T>(row: T & { owner?: string }): T {
 
 const cloudAdapter: Adapter = {
   async loadAll() {
+    await signedIn();
     const out = emptyData();
     await Promise.all(TABLES.map(async (t) => {
       const rows: unknown[] = [];
@@ -47,6 +59,7 @@ const cloudAdapter: Adapter = {
     return out;
   },
   async upsert(table, rows) {
+    await signedIn();
     // The database rejects a batch that touches the same row twice — keep only the last version of each
     const uniq = [...new Map((rows as { id: string }[]).map((r) => [r.id, r])).values()];
     for (let i = 0; i < uniq.length; i += CHUNK) {
@@ -55,6 +68,7 @@ const cloudAdapter: Adapter = {
     }
   },
   async remove(table, ids) {
+    await signedIn();
     for (let i = 0; i < ids.length; i += 150) {
       const { error } = await supabase!.from(table).delete().in('id', ids.slice(i, i + 150));
       if (error) throw new Error(`Deleting from ${table}: ${error.message}`);

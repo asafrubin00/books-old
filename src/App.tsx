@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { supabase } from './lib/db';
 import { EnrichProvider } from './lib/enrich';
+import { signedInBefore } from './lib/offline';
 import { useOps } from './lib/ops';
 import { StoreProvider, useStore } from './lib/store';
 import { LibraryPage } from './pages/LibraryPage';
@@ -99,11 +100,11 @@ function SignIn() {
 }
 
 export default function App() {
-  const [session, setSession] = useState<'unknown' | 'in' | 'out'>(supabase ? 'unknown' : 'in');
+  const [session, setSession] = useState<'unknown' | 'in' | 'out'>(() => (!supabase || signedInBefore() ? 'in' : 'unknown'));
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session ? 'in' : 'out'));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s ? 'in' : 'out'));
+    supabase.auth.getSession().then(({ data }) => setSession(data.session || signedInBefore() ? 'in' : 'out'));
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => setSession(s || (e !== 'SIGNED_OUT' && signedInBefore()) ? 'in' : 'out'));
     return () => sub.subscription.unsubscribe();
   }, []);
   if (session === 'unknown') return null;

@@ -37,6 +37,19 @@ export async function addToOutbox(p: Pending) {
 /** Drops the first `n` entries (the ones just sent), keeping anything added meanwhile. */
 export async function dropSent(n: number) { const cur = await outbox(); await set('outbox', cur.slice(n), store); }
 
+/** Changes the database said no to. They are kept on this device rather than thrown away, newest 200. */
+export async function keepRefused(p: Pending, why: string) {
+  const cur: (Pending & { why: string })[] = (await get('refused', store)) ?? [];
+  await set('refused', [...cur, { ...p, why }].slice(-200), store);
+}
+
+/** Was this device signed in the last time it was online? The sign-in itself can't be renewed without a connection. */
+export const signedInBefore = () => {
+  try { return Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k) && !!localStorage.getItem(k)); } catch { return false; }
+};
+
+export const NO_CONNECTION = 'No connection';
+
 let chain: Promise<unknown> = Promise.resolve();
 /** Runs outbox jobs one at a time, so two syncs can't trip over each other. */
 export function serial<T>(job: () => Promise<T>): Promise<T> {
@@ -48,5 +61,5 @@ export function serial<T>(job: () => Promise<T>): Promise<T> {
 /** True when a save failed because there's no connection, rather than because the database said no. */
 export function isOffline(e: unknown) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
-  return /failed to fetch|load failed|network|networkerror|fetch failed|timed out|offline/i.test(String((e as Error)?.message ?? e));
+  return /failed to fetch|load failed|network|networkerror|fetch failed|timed out|offline|no connection|retryable/i.test(String((e as Error)?.message ?? e));
 }

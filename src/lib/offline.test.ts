@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
+import { createStore, get } from 'idb-keyval';
 import { describe, expect, it } from 'vitest';
-import { addToOutbox, dropSent, isOffline, outbox, serial } from './offline';
+import { addToOutbox, dropSent, isOffline, keepRefused, NO_CONNECTION, outbox, serial } from './offline';
 import type { Row } from './types';
 
 const r = (id: string, v: number) => ({ id, v, updated_at: '' }) as unknown as Row;
@@ -30,9 +31,15 @@ describe('offline outbox', () => {
     await Promise.allSettled([a, b, c]);
     expect(seen).toEqual([1, 2, 3]);
   });
+  it('keeps a refused change on the device', async () => {
+    await keepRefused({ at: '6', ups: [['bk_tags', [r('t9', 1)]]], dels: [] }, 'not allowed');
+    const kept = (await get('refused', createStore('archives-offline', 'kv'))) as { why: string }[];
+    expect(kept.at(-1)?.why).toBe('not allowed');
+  });
   it('tells a lost connection from a refusal', () => {
     expect(isOffline(new TypeError('Failed to fetch'))).toBe(true);
     expect(isOffline(new Error('TypeError: Load failed'))).toBe(true);
+    expect(isOffline(new Error(NO_CONNECTION))).toBe(true);
     expect(isOffline(new Error('Saving bk_books: violates row-level security'))).toBe(false);
   });
 });
