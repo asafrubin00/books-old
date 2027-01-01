@@ -83,7 +83,7 @@ function SignIn() {
         }
         setBusy(false);
       }}>
-        <div className="brand" style={{ fontSize: 22, marginBottom: 6 }}><img src="/mark.svg" alt="" style={{ width: 34, height: 34 }} />Archives</div>
+        <div className="brand" style={{ fontSize: 22, marginBottom: 6 }}><img src="/icon-192.png" alt="" style={{ width: 34, height: 34, borderRadius: 8 }} />Archives</div>
         {sent ? <p>Check <b>{email}</b> for a sign-in link.</p> : <>
           <label className="field"><span className="label">Email</span><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           {!linkMode && <label className="field"><span className="label">Password</span><input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>}

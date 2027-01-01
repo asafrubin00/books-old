@@ -125,7 +125,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ search, setSearch, sideOpen, setSideOpen }}>
       <header className="topbar">
         <NavButtons />
-        <NavLink to="/" className="brand" aria-label="Archives home"><img src="/mark.svg" alt="" /><span className="word">Archives</span></NavLink>
+        <NavLink to="/" className="brand" aria-label="Archives home"><img src="/icon-192.png" alt="" /><span className="word">Archives</span></NavLink>
         <nav className="sections" aria-label="Sections">
           {SECTIONS.map((s) => <NavLink key={s.to} to={s.to} end={s.end}>{s.label}</NavLink>)}
         </nav>
